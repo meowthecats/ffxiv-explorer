@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FFXIV Explorer — Ultimate Eorzea Database</title>
+  <meta name="description" content="The ultimate Final Fantasy XIV database. Search characters, items, abilities, and more. Powered by XIVAPI and Lodestone."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+:root{
+  --bg:#04060e;--bg2:#080c18;--panel:#0c1122;--panel2:#101829;
+  --panel-edge:#1e2e52;--panel-glow:rgba(100,140,220,.06);
+  --gold:#c8a84b;--gold-bright:#ebd27e;--gold-dim:#6e5a2a;
+  --blue:#4a87c5;--blue-light:#7ab4e0;
+  --purple:#9b6dce;--red:#d45f5f;--green:#5cb87a;
+  --text:#ddd5b8;--text-bright:#f0e8cf;--text-muted:#6b6450;--text-dim:#3d3830;
+  --r:6px;--rl:12px;--t:.2s ease;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:15px;min-height:100vh;overflow-x:hidden}
+
+/* BG */
+.bg-wrap{position:fixed;inset:0;z-index:0;pointer-events:none}
+.bg-img{position:absolute;inset:0;background:url('moogles.jpg') center/cover no-repeat;opacity:.07;filter:blur(2px)}
+.bg-ov{position:absolute;inset:0;background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(74,135,197,.14) 0%,transparent 70%),radial-gradient(ellipse 60% 40% at 80% 100%,rgba(155,109,206,.08) 0%,transparent 60%),linear-gradient(180deg,var(--bg) 0%,transparent 25%,transparent 75%,var(--bg) 100%)}
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(74,135,181,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(74,135,181,.04) 1px,transparent 1px);background-size:48px 48px}
+.mgl{position:fixed;z-index:0;pointer-events:none;opacity:.14;filter:drop-shadow(0 0 30px rgba(200,168,75,.2));animation:floatY 7s ease-in-out infinite}
+.mgl-tr{top:-30px;right:-40px;width:280px}
+.mgl-bl{bottom:-30px;left:-40px;width:260px;transform:scaleX(-1) rotate(8deg);animation-delay:3.5s;animation-name:floatY2}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes floatY2{0%,100%{transform:scaleX(-1) rotate(8deg) translateY(0)}50%{transform:scaleX(-1) rotate(8deg) translateY(-14px)}}
+
+/* Layout */
+.page{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:0 24px 80px}
+
+/* Header */
+header{text-align:center;padding:64px 0 48px}
+.eye{font-family:'Cinzel',serif;font-size:10px;letter-spacing:8px;text-transform:uppercase;color:var(--gold-dim);margin-bottom:16px;animation:fdwn .8s ease both}
+h1{font-family:'Cinzel',serif;font-size:clamp(30px,6vw,62px);font-weight:900;color:var(--gold-bright);letter-spacing:4px;line-height:1.05;text-shadow:0 0 60px rgba(200,168,75,.35),0 0 120px rgba(200,168,75,.1);animation:fdwn .9s .05s ease both}
+.sub{margin-top:12px;color:var(--text-muted);font-style:italic;font-family:'EB Garamond',serif;font-size:17px;animation:fdwn 1s .1s ease both}
+.divider{margin:28px auto 0;width:280px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),var(--gold),var(--gold-dim),transparent);position:relative;animation:fdwn 1.1s .15s ease both}
+.divider::before,.divider::after{content:'✦';position:absolute;top:50%;transform:translateY(-50%);color:var(--gold);font-size:10px}
+.divider::before{left:-16px}.divider::after{right:-16px}
+.hstats{display:flex;justify-content:center;gap:36px;margin-top:26px;flex-wrap:wrap;animation:fdwn 1.2s .2s ease both}
+.hs{display:flex;flex-direction:column;align-items:center;gap:3px}
+.hs-v{font-family:'Cinzel',serif;font-size:20px;font-weight:700;color:var(--gold-bright)}
+.hs-l{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted)}
+
+/* Mode bar */
+.mbar{display:flex;border:1px solid var(--panel-edge);border-radius:var(--rl);overflow:hidden;margin-bottom:24px;background:var(--panel);animation:fup .7s .2s ease both}
+.mbtn{flex:1;padding:15px 20px;background:transparent;border:none;color:var(--text-muted);font-family:'Cinzel',serif;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all var(--t);display:flex;align-items:center;justify-content:center;gap:8px;position:relative}
+.mbtn .mi{font-size:16px}
+.mbtn:not(:last-child){border-right:1px solid var(--panel-edge)}
+.mbtn:hover{color:var(--text);background:var(--panel-glow)}
+.mbtn.on{background:rgba(200,168,75,.1);color:var(--gold-bright)}
+.mbtn.on::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+/* Search card */
+.sc{background:var(--panel);border:1px solid var(--panel-edge);border-radius:var(--rl);padding:28px 32px;margin-bottom:28px;box-shadow:0 4px 40px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.04);animation:fup .8s .3s ease both}
+.fl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;font-family:'Cinzel',serif}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.c1{flex:1;min-width:180px}.csm{flex:0 0 160px}
+.iw{position:relative}
+.iw .ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--gold-dim);pointer-events:none;font-size:15px}
+input[type="text"],select{width:100%;padding:13px 14px 13px 40px;background:rgba(255,255,255,.04);border:1px solid var(--panel-edge);border-radius:var(--r);color:var(--text);font-family:'Inter',sans-serif;font-size:15px;outline:none;transition:border-color var(--t),box-shadow var(--t);appearance:none}
+input[type="text"]:focus,select:focus{border-color:var(--gold-dim);box-shadow:0 0 0 3px rgba(200,168,75,.08)}
+input::placeholder{color:var(--text-muted)}
+select{cursor:pointer}
+select option{background:var(--panel2);color:var(--text)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{padding:10px 18px;background:rgba(255,255,255,.03);border:1px solid var(--panel-edge);border-radius:var(--r);color:var(--text-muted);font-family:'Cinzel',serif;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all var(--t)}
+.tab:hover{border-color:var(--gold-dim);color:var(--text)}
+.tab.on{background:rgba(200,168,75,.1);border-color:var(--gold);color:var(--gold-bright)}
+.sbtn{padding:13px 32px;background:linear-gradient(135deg,#c8a84b 0%,#9a7c35 100%);border:none;border-radius:var(--r);color:#06080f;font-family:'Cinzel',serif;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:opacity var(--t),transform .1s,box-shadow var(--t);box-shadow:0 4px 20px rgba(200,168,75,.2);white-space:nowrap}
+.sbtn:hover{opacity:.9;box-shadow:0 6px 28px rgba(200,168,75,.35)}
+.sbtn:active{transform:scale(.97)}
+.sbtn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Chips */
+.chips-s{margin-bottom:28px;animation:fup .8s .4s ease both}
+.chips-t{font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text-muted);margin-bottom:14px;display:flex;align-items:center;gap:12px}
+.chips-t::after{content:'';flex:1;height:1px;background:var(--panel-edge)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:7px 16px;background:var(--panel);border:1px solid var(--panel-edge);border-radius:20px;font-size:12px;color:var(--text-muted);cursor:pointer;transition:all var(--t)}
+.chip:hover{border-color:var(--gold-dim);color:var(--text);background:var(--panel2)}
+
+/* Status */
+#status{text-align:center;color:var(--text-muted);font-style:italic;font-family:'EB Garamond',serif;margin:10px 0 20px;min-height:24px;font-size:16px;transition:color var(--t)}
+#status.err{color:var(--red);font-style:normal;font-family:'Inter',sans-serif}
+.sp{display:inline-block;width:16px;height:16px;border:2px solid var(--gold-dim);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Results */
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:14px}
+
+/* Item card */
+.card{background:var(--panel);border:1px solid var(--panel-edge);border-radius:var(--rl);padding:20px 16px 16px;cursor:pointer;animation:fup .4s ease both;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;position:relative;overflow:hidden;transition:border-color var(--t),transform .15s,box-shadow var(--t),background var(--t)}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),transparent);opacity:0;transition:opacity var(--t)}
+.card:hover{border-color:var(--gold-dim);transform:translateY(-3px);box-shadow:0 14px 40px rgba(0,0,0,.5);background:var(--panel2)}
+.card:hover::before{opacity:1}
+.cimg{width:56px;height:56px;border:1px solid var(--panel-edge);border-radius:6px;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.cimg img{width:100%;height:100%;image-rendering:pixelated;object-fit:cover}
+.cph{font-size:22px;color:var(--text-dim)}
+.cn{font-family:'Cinzel',serif;font-size:12px;color:var(--gold-bright);line-height:1.3;word-break:break-word}
+.cl{font-size:11px;color:var(--blue-light);font-family:'Cinzel',serif;letter-spacing:1px;background:rgba(74,135,181,.1);border:1px solid rgba(74,135,181,.2);padding:2px 8px;border-radius:2px}
+
+/* Char card */
+.cc{background:var(--panel);border:1px solid var(--panel-edge);border-radius:var(--rl);padding:18px 20px;cursor:pointer;animation:fup .4s ease both;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;transition:all var(--t);grid-column:span 2}
+.cc:hover{border-color:var(--gold-dim);background:var(--panel2);transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.ca{width:68px;height:68px;border-radius:50%;border:2px solid var(--gold-dim);object-fit:cover;flex-shrink:0;background:var(--panel2)}
+.ca-ph{width:68px;height:68px;border-radius:50%;border:2px solid var(--panel-edge);background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.ci{flex:1}
+.cn2{font-family:'Cinzel',serif;font-size:15px;color:var(--gold-bright);margin-bottom:4px}
+.cs2{font-size:12px;color:var(--text-muted);font-family:'EB Garamond',serif;font-style:italic}
+.carr{color:var(--gold-dim);font-size:20px;flex-shrink:0;transition:transform var(--t),color var(--t)}
+.cc:hover .carr{transform:translateX(4px);color:var(--gold)}
+
+/* Empty */
+.empty{grid-column:1/-1;text-align:center;padding:80px 20px;color:var(--text-muted);animation:fup .4s ease both}
+.ei{font-size:56px;margin-bottom:16px;opacity:.35}
+.empty p{font-style:italic;font-family:'EB Garamond',serif;font-size:17px}
+
+/* Animations */
+@keyframes fup{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fdwn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+
+/* Modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;pointer-events:none;transition:opacity .22s}
+.ov.open{opacity:1;pointer-events:auto}
+.modal{background:var(--panel2);border:1px solid var(--gold-dim);border-radius:var(--rl);padding:40px 36px;max-width:640px;width:100%;position:relative;box-shadow:0 32px 100px rgba(0,0,0,.8);transform:scale(.94) translateY(20px);transition:transform .22s;max-height:90vh;overflow-y:auto}
+.ov.open .modal{transform:scale(1) translateY(0)}
+.mx{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.06);border:1px solid var(--panel-edge);color:var(--text-muted);font-size:18px;cursor:pointer;padding:6px 10px;border-radius:var(--r);line-height:1;transition:all var(--t)}
+.mx:hover{color:var(--gold);border-color:var(--gold-dim)}
+.mh{display:flex;gap:20px;align-items:flex-start;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--panel-edge)}
+.mi{width:80px;height:80px;image-rendering:pixelated;border:1px solid var(--panel-edge);border-radius:var(--r);flex-shrink:0;background:rgba(0,0,0,.3)}
+.mi-ph{width:80px;height:80px;background:rgba(255,255,255,.04);border:1px solid var(--panel-edge);border-radius:var(--r);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:36px}
+.mt{font-family:'Cinzel',serif;font-size:22px;color:var(--gold-bright);line-height:1.2;margin-bottom:10px}
+.tgs{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:10px;padding:3px 10px;border-radius:3px;font-family:'Cinzel',serif;letter-spacing:.5px;white-space:nowrap}
+.tb{background:rgba(74,135,181,.15);border:1px solid rgba(74,135,181,.3);color:var(--blue-light)}
+.tg{background:rgba(200,168,75,.12);border:1px solid rgba(200,168,75,.3);color:var(--gold)}
+.tn{background:rgba(92,184,122,.12);border:1px solid rgba(92,184,122,.3);color:var(--green)}
+.tp{background:rgba(155,109,206,.12);border:1px solid rgba(155,109,206,.3);color:var(--purple)}
+.tr{background:rgba(212,95,95,.12);border:1px solid rgba(212,95,95,.3);color:var(--red)}
+.md{font-family:'EB Garamond',serif;font-size:16px;line-height:1.75;color:var(--text);font-style:italic;margin-bottom:20px}
+.md:empty::before{content:'No description available.';color:var(--text-muted)}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:20px}
+.sb{background:rgba(255,255,255,.03);border:1px solid var(--panel-edge);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.sl{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted)}
+.sv{font-family:'Cinzel',serif;font-size:14px;color:var(--gold-bright)}
+.mld{text-align:center;padding:32px 0;color:var(--text-muted);font-style:italic;font-family:'EB Garamond',serif;font-size:17px}
+
+/* Character Profile */
+#cp{display:none}
+#cp.on{display:block;animation:fin .4s ease}
+.bk{display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);cursor:pointer;font-size:12px;font-family:'Cinzel',serif;letter-spacing:1px;border:1px solid var(--panel-edge);background:var(--panel);padding:9px 18px;border-radius:var(--r);margin-bottom:28px;transition:all var(--t)}
+.bk:hover{color:var(--gold);border-color:var(--gold-dim)}
+.banner{position:relative;border-radius:var(--rl);overflow:hidden;margin-bottom:24px;border:1px solid var(--panel-edge);min-height:280px;display:flex;align-items:flex-end}
+.bbg{position:absolute;inset:0;background-size:cover;background-position:top center;filter:blur(3px) brightness(.35);transform:scale(1.06)}
+.bc{position:relative;z-index:1;width:100%;padding:32px;background:linear-gradient(0deg,rgba(4,6,14,.97) 0%,rgba(4,6,14,.5) 55%,transparent 100%);display:flex;align-items:flex-end;gap:28px}
+.pt{width:120px;height:120px;border-radius:10px;border:2px solid var(--gold-dim);object-fit:cover;flex-shrink:0;box-shadow:0 8px 32px rgba(0,0,0,.6);background:var(--panel2)}
+.ctd{font-family:'EB Garamond',serif;font-size:14px;color:var(--gold-dim);font-style:italic;margin-bottom:4px}
+.cnd{font-family:'Cinzel',serif;font-size:clamp(22px,4vw,42px);font-weight:700;color:var(--gold-bright);line-height:1.1;text-shadow:0 2px 20px rgba(0,0,0,.8);margin-bottom:8px}
+.csd{font-size:13px;color:var(--text)}
+.csd span{color:var(--gold-dim);margin:0 6px}
+.pg{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-bottom:24px}
+@media(max-width:768px){.pg{grid-template-columns:1fr}.cc{grid-column:span 1}#results{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.pp{background:var(--panel);border:1px solid var(--panel-edge);border-radius:var(--rl);overflow:hidden;animation:fup .4s ease both}
+.ph{padding:13px 20px;border-bottom:1px solid var(--panel-edge);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2)}
+.ph-i{font-size:15px}
+.ph-t{font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold-dim)}
+.pb{padding:20px}
+.ir{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.04);gap:12px}
+.ir:last-child{border-bottom:none}
+.ik{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);flex-shrink:0}
+.iv{font-family:'EB Garamond',serif;font-size:15px;color:var(--text-bright);text-align:right}
+.gcb{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:12px;font-family:'Cinzel',serif}
+.gci{background:rgba(200,168,75,.12);border:1px solid rgba(200,168,75,.3);color:var(--gold)}
+.gcm{background:rgba(212,95,95,.12);border:1px solid rgba(212,95,95,.3);color:var(--red)}
+.gct{background:rgba(74,135,181,.12);border:1px solid rgba(74,135,181,.3);color:var(--blue-light)}
+.jg{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px}
+.je{background:rgba(255,255,255,.03);border:1px solid var(--panel-edge);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:3px;transition:border-color var(--t)}
+.je.mx2{border-color:rgba(200,168,75,.25)}
+.jn{font-family:'Cinzel',serif;font-size:10px;color:var(--text);letter-spacing:.5px}
+.jl{font-family:'Cinzel',serif;font-size:20px;font-weight:700;color:var(--gold-bright);line-height:1}
+.jl.mx2{text-shadow:0 0 10px rgba(200,168,75,.5)}
+.jbw{height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;margin-top:3px}
+.jb{height:100%;background:linear-gradient(90deg,var(--gold-dim),var(--gold));border-radius:2px;transition:width 1s ease}
+.jb.mx2{background:linear-gradient(90deg,var(--gold-dim),var(--gold-bright))}
+.cog{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cob{background:rgba(255,255,255,.03);border:1px solid var(--panel-edge);border-radius:var(--r);padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;transition:border-color var(--t)}
+.cob:hover{border-color:var(--gold-dim)}
+.coi{font-size:28px}
+.cov{font-family:'Cinzel',serif;font-size:26px;font-weight:700;color:var(--gold-bright)}
+.col{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted)}
+.bio{font-family:'EB Garamond',serif;font-size:16px;line-height:1.8;color:var(--text);font-style:italic}
+.bio:empty::before{content:'This adventurer has not written a biography.';color:var(--text-muted)}
+.fcb{background:rgba(200,168,75,.06);border:1px solid rgba(200,168,75,.15);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;gap:14px}
+.fcc{display:flex}
+.fcc img{width:28px;height:28px}
+.fcn{font-family:'Cinzel',serif;font-size:14px;color:var(--gold-bright)}
+.fcs{font-size:12px;color:var(--text-muted);font-style:italic}
+
+/* Footer */
+footer{margin-top:80px;padding:26px 0;border-top:1px solid var(--panel-edge);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+.fl2{font-size:12px;color:var(--text-muted)}
+.fl2 a{color:var(--gold-dim);text-decoration:none}
+.fl2 a:hover{color:var(--gold)}
+.fr{display:flex;gap:8px}
+.fbdg{display:flex;align-items:center;gap:6px;font-size:10px;font-family:'Cinzel',serif;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);border:1px solid var(--panel-edge);padding:5px 12px;border-radius:3px;background:var(--panel)}
+.fd{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--panel-edge);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--gold-dim)}
+  </style>
+</head>
+<body>
+
+<div class="bg-wrap"><div class="bg-img"></div><div class="bg-ov"></div></div>
+<div class="bg-grid"></div>
+<img class="mgl mgl-tr" src="moogles.jpg" alt="" draggable="false"/>
+<img class="mgl mgl-bl" src="moogles.jpg" alt="" draggable="false"/>
+
+<div class="page">
+  <header>
+    <div class="eye">✦ Ultimate Eorzea Database ✦</div>
+    <h1>FFXIV Explorer</h1>
+    <p class="sub">Characters · Items · Abilities · Crafting — Powered by XIVAPI &amp; Lodestone</p>
+    <div class="divider"></div>
+    <div class="hstats">
+      <div class="hs"><span class="hs-v">45,000+</span><span class="hs-l">Items</span></div>
+      <div class="hs"><span class="hs-v">10,000+</span><span class="hs-l">Abilities</span></div>
+      <div class="hs"><span class="hs-v">Lodestone</span><span class="hs-l">Characters</span></div>
+      <div class="hs"><span class="hs-v">Dawntrail</span><span class="hs-l">Patch</span></div>
+    </div>
+  </header>
+
+  <div id="mc">
+    <div class="mbar">
+      <button class="mbtn on" data-mode="character"><span class="mi">👤</span> Character</button>
+      <button class="mbtn" data-mode="item"><span class="mi">⚔️</span> Items</button>
+      <button class="mbtn" data-mode="action"><span class="mi">✨</span> Abilities</button>
+      <button class="mbtn" data-mode="recipe"><span class="mi">🔥</span> Recipes</button>
+    </div>
+
+    <section class="sc" id="pc">
+      <div class="row">
+        <div class="c1"><div class="fl">Character Name</div><div class="iw"><span class="ic">👤</span><input type="text" id="cn" placeholder="e.g. Y'shtola Rhul" autocomplete="off"/></div></div>
+        <div class="csm"><div class="fl">Server (optional)</div><div class="iw"><span class="ic">🌐</span><select id="cs"><option value="">Any Server</option></select></div></div>
+        <div><button class="sbtn" id="cb">Search</button></div>
+      </div>
+    </section>
+
+    <section class="sc" id="pg" style="display:none">
+      <div class="row">
+        <div class="c1"><div class="fl" id="gl">Item Name</div><div class="iw"><span class="ic">🔍</span><input type="text" id="gi" placeholder="Search items, abilities, recipes…" autocomplete="off"/></div></div>
+        <div class="tabs" id="tt">
+          <button class="tab on" data-type="item">Items</button>
+          <button class="tab" data-type="action">Abilities</button>
+          <button class="tab" data-type="recipe">Recipes</button>
+        </div>
+        <div><button class="sbtn" id="gb">Search</button></div>
+      </div>
+    </section>
+
+    <div class="chips-s">
+      <div class="chips-t">Popular Searches</div>
+      <div class="chips">
+        <button class="chip" data-mode="item" data-q="Excalibur">⚔️ Excalibur</button>
+        <button class="chip" data-mode="item" data-q="Glamour Prism">💫 Glamour Prism</button>
+        <button class="chip" data-mode="item" data-q="Fantasia">✨ Fantasia</button>
+        <button class="chip" data-mode="item" data-q="Allagan Tomestone">🪙 Tomestone</button>
+        <button class="chip" data-mode="action" data-q="Limit Break">⚡ Limit Break</button>
+        <button class="chip" data-mode="action" data-q="Cure">💊 Cure</button>
+        <button class="chip" data-mode="action" data-q="Fire">🔥 Fire</button>
+        <button class="chip" data-mode="action" data-q="Deathflare">💀 Deathflare</button>
+        <button class="chip" data-mode="recipe" data-q="Dhalmel Stew">🍲 Dhalmel</button>
+        <button class="chip" data-mode="item" data-q="Chocobo Feather">🐥 Chocobo</button>
+      </div>
+    </div>
+
+    <div id="status">Select a category above and search Eorzea.</div>
+    <div id="results"></div>
+  </div>
+
+  <!-- CHARACTER PROFILE -->
+  <div id="cp">
+    <button class="bk" id="bkbtn">← Back to Search</button>
+    <div class="banner" id="bnr">
+      <div class="bbg" id="bbg"></div>
+      <div class="bc">
+        <img class="pt" id="pt" src="" alt=""/>
+        <div>
+          <div class="ctd" id="ctd"></div>
+          <div class="cnd" id="cnd">Loading…</div>
+          <div class="csd" id="csd"></div>
+        </div>
+      </div>
+    </div>
+    <div class="pg">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="pp"><div class="ph"><span class="ph-i">📋</span><span class="ph-t">Character Info</span></div><div class="pb" id="cir"></div></div>
+        <div class="pp"><div class="ph"><span class="ph-i">🗂️</span><span class="ph-t">Collections</span></div><div class="pb"><div class="cog" id="col"></div></div></div>
+        <div class="pp" id="fcp" style="display:none"><div class="ph"><span class="ph-i">🏰</span><span class="ph-t">Free Company</span></div><div class="pb" id="fcb2"></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="pp"><div class="ph"><span class="ph-i">📖</span><span class="ph-t">Biography</span></div><div class="pb"><div class="bio" id="bio"></div></div></div>
+        <div class="pp"><div class="ph"><span class="ph-i">⚔️</span><span class="ph-t">Classes &amp; Jobs</span></div><div class="pb"><div class="jg" id="jg"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="fl2">Powered by <a href="https://xivapi.com" target="_blank">XIVAPI</a> &amp; <a href="https://github.com/xivapi/nodestone" target="_blank">Nodestone</a> — FINAL FANTASY XIV © Square Enix.</div>
+    <div class="fr"><div class="fbdg"><div class="fd"></div> Live Data</div><div class="fbdg">✦ Eorzea DB</div></div>
+  </footer>
+</div>
+
+<!-- MODAL -->
+<div class="ov" id="ov" role="dialog" aria-modal="true">
+  <div class="modal">
+    <button class="mx" id="mx" aria-label="Close">✕</button>
+    <div id="mb"><div class="mld"><span class="sp"></span> Loading…</div></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  FFXIV Explorer — JS v2.2
+//  Uses XIVAPI v2 for game data + v1 for characters
+//  Works both standalone (file://) and server-backed
+// ════════════════════════════════════════════════════
+
+const V2 = "https://v2.xivapi.com/api";
+const V1 = "https://xivapi.com";
+const AS = "https://v2.xivapi.com/api/asset";
+const SRV= location.protocol==="http:"||location.protocol==="https:";
+
+// 5-min cache
+const _C = new Map();
+async function xf(url){
+  const now=Date.now();
+  if(_C.has(url)){const h=_C.get(url);if(now-h.t<300000)return h.d}
+  const r=await fetch(url);
+  if(!r.ok){const t=await r.text().catch(()=>"");throw new Error("HTTP "+r.status+": "+t.slice(0,200))}
+  const d=await r.json();_C.set(url,{d,t:now});return d;
+}
+
+function iurl(f){
+  if(!f)return null;
+  if(typeof f==="string")return V1+f;
+  const p=f.path_hr1||f.path;return p?AS+"/"+p+"?format=png":null;
+}
+// XIVAPI v2 sometimes returns { value: N } for numbers — unwrap
+function nv(v){if(v==null)return null;if(typeof v==="object"&&"value"in v)return v.value;return v}
+
+function st(h,c=""){const s=document.getElementById("status");s.innerHTML=h;s.className=c}
+function esc(s){if(s==null)return"";const d=document.createElement("div");d.textContent=String(s);return d.innerHTML}
+function $(id){return document.getElementById(id)}
+
+// State
+let MODE="character",GTYPE="item",LOAD=false;
+const MC=$("mc"),CP=$("cp"),RE=$("results");
+
+// Servers
+"Adamantoise,Cactuar,Faerie,Gilgamesh,Jenova,Midgardsormr,Sargatanas,Siren,Balmung,Brynhildr,Coeurl,Diabolos,Goblin,Malboro,Mateus,Zalera,Halicarnassus,Maduin,Marilith,Seraph,Behemoth,Excalibur,Exodus,Famfrit,Hyperion,Lamia,Leviathan,Ultros,Cerberus,Louisoix,Moogle,Omega,Phantom,Ragnarok,Sagittarius,Spriggan,Alpha,Lich,Odin,Phoenix,Raiden,Shiva,Twintania,Zodiark,Aegis,Atomos,Carbuncle,Garuda,Gungnir,Kujata,Tonberry,Typhon,Alexander,Bahamut,Durandal,Fenrir,Ifrit,Ridill,Tiamat,Ultima,Anima,Asura,Chocobo,Hades,Ixion,Masamune,Pandaemonium,Titan,Belias,Mandragora,Ramuh,Shinryu,Unicorn,Valefor,Yojimbo,Zeromus,Bismarck,Ravana,Sephirot,Sophia,Zurvan"
+  .split(",").sort().filter((v,i,a)=>a.indexOf(v)===i)
+  .forEach(sv=>{const o=document.createElement("option");o.value=sv;o.textContent=sv;$("cs").appendChild(o)});
+
+// Mode switching
+document.querySelectorAll(".mbtn").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll(".mbtn").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");swMode(b.dataset.mode);
+  });
+});
+function swMode(m){
+  MODE=m;
+  $("pc").style.display=m==="character"?"":"none";
+  $("pg").style.display=m==="character"?"none":"";
+  if(m!=="character"){GTYPE=m;document.querySelectorAll("#tt .tab").forEach(t=>t.classList.toggle("on",t.dataset.type===m));ugl()}
+  RE.innerHTML="";RE.style.gridTemplateColumns="";st("Select a category above and search Eorzea.");
+}
+document.querySelectorAll("#tt .tab").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll("#tt .tab").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");GTYPE=b.dataset.type;ugl();
+  });
+});
+function ugl(){const L={item:"Item Name",action:"Ability Name",recipe:"Recipe Name"};$("gl").textContent=L[GTYPE]||"Search"}
+
+// Chips
+document.querySelectorAll(".chip").forEach(c=>{
+  c.addEventListener("click",()=>{
+    const m=c.dataset.mode,q=c.dataset.q;
+    document.querySelectorAll(".mbtn").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));
+    swMode(m);$("gi").value=q;doGame();
+  });
+});
+
+// ── Character Search ──
+$("cb").addEventListener("click",doChar);
+$("cn").addEventListener("keydown",e=>{if(e.key==="Enter")doChar()});
+
+async function doChar(){
+  const name=$("cn").value.trim(),server=$("cs").value;
+  if(!name){st("Please enter a character name.","err");return}
+  if(LOAD)return;LOAD=true;
+  RE.style.gridTemplateColumns="repeat(auto-fill,minmax(360px,1fr))";
+  st('<span class="sp"></span> Searching Lodestone for "<strong>'+esc(name)+'</strong>"…');
+  RE.innerHTML="";$("cb").disabled=true;
+  try{
+    let res=[];
+    if(SRV){
+      let u="/api/character/search?name="+encodeURIComponent(name);if(server)u+="&server="+encodeURIComponent(server);
+      const r=await fetch(u);const d=await r.json();if(!r.ok)throw new Error(d.error||"Search failed");
+      res=(d.results||[]).map(c=>({id:c.id,name:c.name,server:c.server,avatar:c.avatar}));
+    }else{
+      let u=V1+"/character/search?name="+encodeURIComponent(name);if(server)u+="&server="+encodeURIComponent(server);
+      const d=await xf(u);res=(d.Results||[]).map(c=>({id:c.ID,name:c.Name,server:c.Server,avatar:c.Avatar}));
+    }
+    if(!res.length){
+      st("No characters found for \"<em>"+esc(name)+"</em>\""+(server?" on "+esc(server):"")+".");
+      RE.innerHTML='<div class="empty"><div class="ei">👤</div><p>No adventurers found. Check the spelling and server.</p></div>';return;
+    }
+    st("Found <strong>"+res.length+"</strong> adventurer"+(res.length!==1?"s":"")+" — click to view profile.");
+    RE.innerHTML="";
+    res.forEach((c,i)=>{
+      const el=document.createElement("div");el.className="cc";el.style.animationDelay=i*40+"ms";
+      el.innerHTML=(c.avatar?'<img class="ca" src="'+esc(c.avatar)+'" alt="'+esc(c.name)+'" loading="lazy" onerror="this.style.display=\'none\'"/>'
+        :'<div class="ca-ph">👤</div>')+'<div class="ci"><div class="cn2">'+esc(c.name)+'</div><div class="cs2">🌐 '+esc(c.server||"Unknown")+'</div></div><div class="carr">›</div>';
+      el.addEventListener("click",()=>loadChar(c.id));RE.appendChild(el);
+    });
+  }catch(err){
+    let msg=err.message;
+    if(msg.includes("403")||msg.includes("private")){
+      msg="XIVAPI's free Lodestone access is currently restricted (403). Character search requires an XIVAPI membership or use of the direct Lodestone API. <a href='https://discord.gg/MFFVHWC' target='_blank' style='color:var(--gold)'>Get API access on Discord</a>.";
+      st(msg,"err");
+    } else { st("⚠ "+msg,"err"); }
+  }finally{LOAD=false;$("cb").disabled=false}
+}
+
+// ── Character Profile ──
+async function loadChar(id){
+  MC.style.display="none";CP.classList.add("on");window.scrollTo({top:0,behavior:"smooth"});
+  $("pt").src="";$("bbg").style.backgroundImage="";$("ctd").textContent="";$("cnd").textContent="Loading…";$("csd").textContent="";
+  $("cir").innerHTML='<div class="mld"><span class="sp"></span> Loading character…</div>';
+  $("bio").textContent="";$("jg").innerHTML="";$("col").innerHTML="";$("fcp").style.display="none";
+  try{
+    let ch;
+    if(SRV){
+      const r=await fetch("/api/character/"+id);const j=await r.json();if(!r.ok)throw new Error(j.error||"Load failed");ch=j;
+    }else{
+      const data=await xf(V1+"/character/"+id+"?extended=1&data=AC,MIMO,FR");
+      if(!data.Character)throw new Error("Character not found");
+      const c=data.Character,aj=c.ActiveClassJob;
+      ch={
+        name:c.Name,title:c.Title?.Name||null,server:c.Server,dc:c.DC,
+        portrait:c.Portrait,avatar:c.Avatar,bio:c.Bio,
+        race:c.Race?.Name||null,tribe:c.Tribe?.Name||null,
+        gender:c.Gender===1?"Male":"Female",
+        guardian:c.GuardianDeity?.Name||null,city:c.Town?.Name||null,
+        gcName:c.GrandCompany?.Company?.Name||null,gcRank:c.GrandCompany?.Rank?.Name||null,
+        activeJobName:aj?.UnlockedState?.Name||aj?.Class?.Name||null,activeLevel:aj?.Level||null,
+        classjobs:(c.ClassJobs||[]).filter(j=>j.Level>0).map(j=>({name:j.UnlockedState?.Name||j.Class?.Name||"?",level:j.Level,exp:j.ExpLevel,expMax:j.ExpLevelMax})),
+        minionCount:data.Minions?.length??null,mountCount:data.Mounts?.length??null,
+        achieveCount:data.Achievements?.List?.length??null,achievePoints:data.Achievements?.Points??null,
+        freeCompany:data.FreeCompany?{name:data.FreeCompany.Name,tag:data.FreeCompany.Tag,server:data.FreeCompany.Server,crest:data.FreeCompany.Crest,activeMemberCount:data.FreeCompany.ActiveMemberCount}:null,
+      };
+    }
+    renderChar(ch);
+  }catch(err){$("cnd").textContent="Error";$("cir").innerHTML='<p style="color:var(--red);padding:16px 0">'+esc(err.message)+'</p>';console.error(err)}
+}
+
+function renderChar(c){
+  const img=c.portrait||c.avatar;
+  if(img){$("bbg").style.backgroundImage="url('"+img+"')";$("pt").src=img}
+  $("pt").alt=c.name||"";
+  $("ctd").textContent=c.title?"《 "+c.title+" 》":"";
+  $("cnd").textContent=c.name||"Unknown Adventurer";
+  $("csd").innerHTML=esc(c.server||"")+" <span>◆</span> "+esc(c.dc||"");
+  const gcN=c.gcName||"";
+  const gCl=gcN.toLowerCase().includes("immortal")?"gci":gcN.toLowerCase().includes("maelstrom")?"gcm":"gct";
+  $("cir").innerHTML=[
+    ir("Race",c.race||"—"),ir("Clan",c.tribe||"—"),ir("Gender",c.gender||"—"),
+    ir("City-State",c.city||"—"),ir("Guardian",c.guardian||"—"),
+    gcN?'<div class="ir"><span class="ik">Grand Company</span><span class="gcb '+gCl+'">'+esc(gcN)+'</span></div>':"",
+    c.gcRank?ir("GC Rank",c.gcRank):"",
+    c.activeJobName?ir("Active Job",esc(c.activeJobName)+" Lv."+(c.activeLevel||"?")):"",
+  ].join("");
+  $("bio").textContent=c.bio||"";
+  $("col").innerHTML=[{ico:"🐾",l:"Minions",v:c.minionCount},{ico:"🐴",l:"Mounts",v:c.mountCount},{ico:"🏆",l:"Achievements",v:c.achieveCount},{ico:"⭐",l:"Achieve Pts",v:c.achievePoints}]
+    .map(x=>'<div class="cob"><div class="coi">'+x.ico+'</div><div class="cov">'+(x.v!=null?x.v.toLocaleString():"—")+'</div><div class="col">'+x.l+'</div></div>').join("");
+  const jobs=(c.classjobs||[]).sort((a,b)=>b.level-a.level);
+  $("jg").innerHTML=jobs.length?jobs.map(j=>{
+    const max=j.level>=100,pct=j.expMax>0?Math.min(100,j.exp/j.expMax*100):(max?100:0);
+    return'<div class="je'+(max?" mx2":"")+'"><div class="jn">'+esc(j.name||"—")+'</div><div class="jl'+(max?" mx2":"")+'">'+j.level+'</div><div class="jbw"><div class="jb'+(max?" mx2":"")+'" style="width:'+pct+'%"></div></div></div>';
+  }).join(""):'<p style="color:var(--text-muted);font-style:italic;font-family:\'EB Garamond\',serif">No class/job data available.</p>';
+  const fc=c.freeCompany;
+  if(fc){
+    $("fcp").style.display="";
+    const cr=fc.crest?fc.crest.map(s=>'<img src="'+esc(s)+'" style="width:28px;height:28px">').join(""):"🏰";
+    $("fcb2").innerHTML='<div class="fcb"><div class="fcc">'+cr+'</div><div><div class="fcn">'+esc(fc.name||"—")+' <span style="color:var(--text-muted);font-size:12px">«'+esc(fc.tag||"")+'»</span></div><div class="fcs">'+esc(fc.server||"")+" · "+(fc.activeMemberCount||"?")+" members</div></div></div>";
+  }
+}
+
+function ir(k,v){return'<div class="ir"><span class="ik">'+k+'</span><span class="iv">'+esc(String(v))+'</span></div>'}
+
+$("bkbtn").addEventListener("click",()=>{CP.classList.remove("on");MC.style.display=""});
+
+// ── Game Search ──
+$("gb").addEventListener("click",doGame);
+$("gi").addEventListener("keydown",e=>{if(e.key==="Enter")doGame()});
+const TI={item:"📦",action:"✨",recipe:"🔥"};
+
+async function doGame(){
+  const q=$("gi").value.trim();if(!q){st("Please enter a search term.","err");return}
+  if(LOAD)return;LOAD=true;
+  RE.style.gridTemplateColumns="";
+  st('<span class="sp"></span> Searching for "<strong>'+esc(q)+'</strong>"…');
+  RE.innerHTML="";$("gb").disabled=true;
+  try{
+    let results=[];
+    if(SRV){
+      const r=await fetch("/api/search?q="+encodeURIComponent(q)+"&type="+GTYPE);
+      const d=await r.json();if(!r.ok)throw new Error(d.error||"Search failed");
+      if(!d.results?.length){st("No "+GTYPE+"s found for \"<em>"+esc(q)+"</em>\".");RE.innerHTML='<div class="empty"><div class="ei">⚔</div><p>No results found.</p></div>';return}
+      st("Found <strong>"+d.results.length+"</strong> result"+(d.results.length!==1?"s":"")+".");
+      RE.innerHTML="";
+      d.results.forEach((item,i)=>{
+        const cd=document.createElement("div");cd.className="card";cd.style.animationDelay=i*25+"ms";
+        const imgDiv=document.createElement("div");imgDiv.className="cimg";
+        if(item.icon){
+          const im=document.createElement("img");im.src=item.icon;im.alt="";im.loading="lazy";
+          im.onerror=function(){this.parentElement.innerHTML='<div class="cph">'+TI[GTYPE]+'</div>'};
+          imgDiv.appendChild(im);
+        }else{imgDiv.innerHTML='<div class="cph">'+TI[GTYPE]+'</div>'}
+        cd.appendChild(imgDiv);
+        const nm=document.createElement("div");nm.className="cn";nm.textContent=item.name||"Unknown";
+        cd.appendChild(nm);
+        if(item.level){const lv=document.createElement("div");lv.className="cl";lv.textContent="iLv "+item.level;cd.appendChild(lv)}
+        cd.addEventListener("click",()=>openDet(item.id,GTYPE));RE.appendChild(cd);
+      });return;
+    }
+    // Direct
+    const SM={item:"Item",action:"Action",recipe:"Recipe"};
+    const url=V2+"/search?sheets="+SM[GTYPE]+"&query=Name~\""+encodeURIComponent(q)+"\"&fields=Name,Icon,LevelItem&limit=24&language=en";
+    const d=await xf(url);
+    if(!d.results?.length){st("No "+GTYPE+"s found for \"<em>"+esc(q)+"</em>\".");RE.innerHTML='<div class="empty"><div class="ei">⚔</div><p>No results.</p></div>';return}
+    st("Found <strong>"+d.results.length+"</strong> result"+(d.results.length!==1?"s":"")+".");
+    RE.innerHTML="";
+    d.results.forEach((r,i)=>{
+      const icon=iurl(r.fields?.Icon),name=r.fields?.Name||"Unknown";
+      const lvl=nv(r.fields?.LevelItem);
+      const cd=document.createElement("div");cd.className="card";cd.style.animationDelay=i*25+"ms";
+      const imgDiv=document.createElement("div");imgDiv.className="cimg";
+      if(icon){
+        const im=document.createElement("img");im.src=icon;im.alt="";im.loading="lazy";
+        im.onerror=function(){this.parentElement.innerHTML='<div class="cph">'+TI[GTYPE]+'</div>'};
+        imgDiv.appendChild(im);
+      }else{imgDiv.innerHTML='<div class="cph">'+TI[GTYPE]+'</div>'}
+      cd.appendChild(imgDiv);
+      const nm=document.createElement("div");nm.className="cn";nm.textContent=name;
+      cd.appendChild(nm);
+      if(lvl){const lv=document.createElement("div");lv.className="cl";lv.textContent="iLv "+lvl;cd.appendChild(lv)}
+      cd.addEventListener("click",()=>openDet(r.row_id,GTYPE));RE.appendChild(cd);
+    });
+  }catch(err){st("Search error: "+err.message,"err");console.error(err)}
+  finally{LOAD=false;$("gb").disabled=false}
+}
+
+// ── Detail Modal ──
+async function openDet(id,type){
+  $("mb").innerHTML='<div class="mld"><span class="sp"></span> Loading details…</div>';
+  $("ov").classList.add("open");document.body.style.overflow="hidden";
+  try{
+    let item;
+    if(SRV){
+      const ep=type==="action"?"/api/action/"+id:"/api/item/"+id;
+      const r=await fetch(ep);const d=await r.json();if(!r.ok)throw new Error(d.error||"Load failed");item=d;
+    }else if(type==="action"){
+      const d=await xf(V2+"/sheet/Action/"+id+"?fields=Name,Icon,Description,ActionCategory.Name,ClassJob.Name,Range,EffectRange,Cast100ms,Recast100ms&language=en");
+      const f=d.fields||{};
+      item={name:f.Name,icon:iurl(f.Icon),description:f.Description,category:f.ActionCategory?.fields?.Name||null,
+        job:f.ClassJob?.fields?.Name||null,castTime:f.Cast100ms?(f.Cast100ms/10).toFixed(1)+"s":"Instant",
+        recastTime:f.Recast100ms?(f.Recast100ms/10).toFixed(1)+"s":null,range:nv(f.Range),aoe:nv(f.EffectRange),type};
+    }else{
+      const d=await xf(V2+"/sheet/Item/"+id+"?fields=Name,Description,Icon,LevelItem,ItemKind.Name,ItemUICategory.Name,ItemSearchCategory.Name,ClassJobCategory.Name,CanBeHq,IsUntradable,PriceMid,PriceLow,StackSize&language=en");
+      const f=d.fields||{};
+      item={name:f.Name,icon:iurl(f.Icon),description:f.Description,level:nv(f.LevelItem),
+        kind:f.ItemKind?.fields?.Name||null,uiCat:f.ItemUICategory?.fields?.Name||null,
+        category:f.ItemSearchCategory?.fields?.Name||null,jobs:f.ClassJobCategory?.fields?.Name||null,
+        hq:f.CanBeHq,untrade:f.IsUntradable,priceMid:nv(f.PriceMid),priceLow:nv(f.PriceLow),stack:nv(f.StackSize),type};
+    }
+    let sh="";
+    if(type==="action"){
+      const s=[{l:"Cast Time",v:item.castTime},item.recastTime?{l:"Recast",v:item.recastTime}:null,item.range!=null?{l:"Range",v:item.range+"y"}:null,item.aoe!=null?{l:"AoE",v:item.aoe+"y"}:null].filter(Boolean);
+      if(s.length)sh='<div class="sg">'+s.map(x=>'<div class="sb"><div class="sl">'+x.l+'</div><div class="sv">'+esc(String(x.v))+'</div></div>').join("")+'</div>';
+    }else{
+      const s=[item.level?{l:"Item Level",v:"iLv "+item.level}:null,item.stack?{l:"Stack Size",v:item.stack}:null,item.priceMid?{l:"Market Val",v:item.priceMid.toLocaleString()+" gil"}:null,item.priceLow?{l:"Vendor",v:item.priceLow.toLocaleString()+" gil"}:null].filter(Boolean);
+      if(s.length)sh='<div class="sg">'+s.map(x=>'<div class="sb"><div class="sl">'+x.l+'</div><div class="sv">'+esc(String(x.v))+'</div></div>').join("")+'</div>';
+    }
+    $("mb").innerHTML='<div class="mh">'+
+      (item.icon?'<img class="mi" src="'+item.icon+'" alt=""/>':'<div class="mi-ph">'+TI[type]+'</div>')+
+      '<div><div class="mt">'+esc(item.name||"—")+'</div><div class="tgs">'+
+      (item.level?'<span class="tag tb">iLv '+item.level+'</span>':"")+
+      (item.kind?'<span class="tag tg">'+esc(item.kind)+'</span>':"")+
+      (item.uiCat?'<span class="tag tp">'+esc(item.uiCat)+'</span>':"")+
+      (item.category?'<span class="tag tb">'+esc(item.category)+'</span>':"")+
+      (item.jobs?'<span class="tag tn">'+esc(item.jobs)+'</span>':"")+
+      (item.job?'<span class="tag tg">'+esc(item.job)+'</span>':"")+
+      (item.hq?'<span class="tag tg">HQ</span>':"")+
+      (item.untrade?'<span class="tag tr">Untradable</span>':"")+
+      '</div></div></div>'+
+      (item.description?'<div class="md">'+esc(item.description)+'</div>':"")+sh;
+  }catch(err){$("mb").innerHTML='<p style="color:var(--red);padding:24px 0">⚠ '+esc(err.message)+'</p>'}
+}
+
+$("mx").addEventListener("click",closM);
+$("ov").addEventListener("click",e=>{if(e.target===$("ov"))closM()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closM()});
+function closM(){$("ov").classList.remove("open");document.body.style.overflow=""}
+</script>
+</body>
+</html>
